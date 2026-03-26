@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="rw">
+<head>
+<meta charset="UTF-8">
+<title>RWANDA REPORT CONNECT</title>
+<style>
+body { font-family:'Times New Roman', serif; margin:20px; background:#f0f4f8; color:#000; }
+.container { max-width:1200px; margin:auto; background:#fff; padding:25px; border-radius:8px; box-shadow:0 0 15px rgba(0,0,0,0.2); }
+h2 { text-align:center; margin-bottom:15px; color:#0B3D91; }
+select, input, button { padding:10px; margin:6px 0; width:100%; box-sizing:border-box; font-size:16px; }
+button { background:#0B3D91; color:white; border:none; font-weight:bold; border-radius:5px; cursor:pointer; }
+button:hover { background:#072b66; }
+table { width:100%; border-collapse:collapse; margin-top:15px; }
+th, td { border:1px solid #444; padding:8px; text-align:center; font-size:16px; }
+th { background:#0B3D91; color:#fff; }
+.indBtn { padding:6px 10px; font-size:14px; background:#4CAF50; border:none; cursor:pointer; border-radius:4px; }
+.indBtn:hover { background:#3a8c3d; }
+.subject { margin-bottom:10px; background:#e7f0fd; padding:10px; border-radius:5px; }
+.totalAverageDisplay { font-weight:bold; margin-top:5px; color:#0B3D91; }
+</style>
+</head>
+<body>
+<div class="container">
+<h2>RWANDA REPORT CONNECT</h2>
+
+<form id="gradeForm">
+    <input type="text" id="studentName" placeholder="Izina ry'umunyeshuri" required>
+
+    <select id="academicYear" required>
+        <option value="">Hitamo Academic Year</option>
+        <option value="2025/2026">2025/2026</option>
+        <option value="2026/2027">2026/2027</option>
+        <option value="2027/2028">2027/2028</option>
+    </select>
+
+    <select id="term" required>
+        <option value="">Hitamo Term</option>
+        <option value="Term 1">Term 1</option>
+        <option value="Term 2">Term 2</option>
+        <option value="Term 3">Term 3</option>
+    </select>
+
+    <select id="stage" required>
+        <option value="">Hitamo Level</option>
+        <option value="Primary">Primary</option>
+        <option value="REB">REB (O-Level)</option>
+        <option value="TVET">TVET / RTB</option>
+    </select>
+
+    <select id="combination" required>
+        <option value="">Hitamo Combination</option>
+    </select>
+
+    <div id="subjectsContainer"></div>
+
+    <button type="submit">Ongeraho Amanota</button>
+</form>
+
+<button id="downloadBtn" type="button">Download Report (CSV)</button>
+
+<table id="gradeTable">
+    <thead>
+        <tr>
+            <th>Position</th>
+            <th>Izina</th>
+            <th>Level</th>
+            <th>Combination</th>
+            <th>Total Score</th>
+            <th>Average</th>
+            <th>Grade</th>
+            <th>Raporo Yihariye</th>
+        </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+</div>
+
+<script>
+// Functions
+function calculateGrade(avg){
+    if(avg >= 90) return 'A';
+    if(avg >= 80) return 'B';
+    if(avg >= 70) return 'C';
+    if(avg >= 60) return 'D';
+    return 'F';
+}
+function remark(score){
+    if(score >= 85) return 'Excellent';
+    if(score >= 70) return 'Good';
+    return 'Needs Improvement';
+}
+
+// Students list
+let students = [];
+
+// Subjects by level
+const Primary_subjects = ["Kinyarwanda","English","Mathematics","Social Studies","Science","Religious Education","Physical Education"];
+const REB_combinations = {
+    "BCG":["Biology","Chemistry","Geography"],
+    "HEG":["History","Economics","Geography"],
+    "MEG":["Mathematics","Economics","Geography"],
+    "MPC":["Mathematics","Physics","Computer Science"],
+    "MPG":["Mathematics","Physics","Geography"],
+    "PCB":["Physics","Chemistry","Biology"],
+    "PCM":["Physics","Chemistry","Mathematics"],
+    "MCB":["Mathematics","Chemistry","Biology"],
+    "MCE":["Mathematics","Computer Science","Economics"],
+    "EFK":["English","French","Kinyarwanda"]
+};
+const TVET_combinations = {
+    "Computer Systems & Architecture":["Computer Systems","Networking","Software Development","Embedded Systems","ICT"],
+    "ICT / Software Engineering":["Programming","Software Development","Databases","Networking"],
+    "Multimedia & Digital Technologies":["Multimedia","Internet Technologies","Graphics","ICT"],
+    "Automotive Engineering":["Automotive Systems","Repair & Maintenance","Mechanics","Mathematics","Physics"],
+    "Construction & Plumbing":["Building Construction","Plumbing","Road Construction","Technical Drawing"],
+    "Electronics & Telecommunication":["Electronics Operations","Telecom Systems","ICT Basics"],
+    "Hospitality & Tourism Services":["Front Office Operations","Housekeeping","Food & Beverage Services","Culinary Arts"],
+    "Fashion & Design":["Fashion Design","Tailoring","Art & Design"],
+    "Agriculture & ICT":["Agriculture","Animal Husbandry","ICT","Crop Science","Business Studies"]
+};
+
+// DOM elements
+const stageSelect = document.getElementById('stage');
+const combinationSelect = document.getElementById('combination');
+const subjectsContainer = document.getElementById('subjectsContainer');
+const form = document.getElementById('gradeForm');
+const tableBody = document.querySelector('#gradeTable tbody');
+const downloadBtn = document.getElementById('downloadBtn');
+
+// Populate combinations
+stageSelect.addEventListener('change', ()=>{
+    const stage = stageSelect.value;
+    combinationSelect.innerHTML = '<option value="">Hitamo Combination</option>';
+    subjectsContainer.innerHTML='';
+    if(stage==="Primary"){
+        const opt = document.createElement('option'); opt.value="PrimarySubjects"; opt.textContent="Primary Subjects"; combinationSelect.appendChild(opt);
+    }
+    else if(stage==="REB"){
+        Object.keys(REB_combinations).forEach(c=>{
+            const opt = document.createElement('option'); opt.value=c; opt.textContent=c + " (" + REB_combinations[c].join(", ")+")";
+            combinationSelect.appendChild(opt);
+        });
+    } else if(stage==="TVET"){
+        Object.keys(TVET_combinations).forEach(c=>{
+            const opt = document.createElement('option'); opt.value=c; opt.textContent=c; combinationSelect.appendChild(opt);
+        });
+    }
+});
+
+// Populate subjects + real-time Total & Average
+combinationSelect.addEventListener('change', ()=>{
+    const stage = stageSelect.value;
+    const comb = combinationSelect.value;
+    subjectsContainer.innerHTML='';
+    let subjects = [];
+    if(stage==="Primary") subjects = Primary_subjects;
+    else if(stage==="REB") subjects = REB_combinations[comb] || [];
+    else if(stage==="TVET") subjects = TVET_combinations[comb] || [];
+
+    subjects.forEach(sub=>{
+        const div = document.createElement('div'); div.className='subject';
+        div.innerHTML=`
+            <strong>${sub}</strong><br>
+            Test (0-50): <input type="number" class="testScore" min="0" max="50" required>
+            Exam (0-50): <input type="number" class="examScore" min="0" max="50" required>
+            <div class="totalAverageDisplay">Total: 0 | Average: 0</div>
+        `;
+        subjectsContainer.appendChild(div);
+
+        const testInput = div.querySelector('.testScore');
+        const examInput = div.querySelector('.examScore');
+        const displayDiv = div.querySelector('.totalAverageDisplay');
+
+        function updateSubjectTotal(){
+            const test = parseFloat(testInput.value) || 0;
+            const exam = parseFloat(examInput.value) || 0;
+            const total = test + exam;
+            const avg = total / 2;
+            displayDiv.textContent = `Total: ${total} | Average: ${avg.toFixed(2)}`;
+        }
+        testInput.addEventListener('input', updateSubjectTotal);
+        examInput.addEventListener('input', updateSubjectTotal);
+    });
+});
+
+// Submit form
+form.addEventListener('submit', e=>{
+    e.preventDefault();
+    const name = document.getElementById('studentName').value.trim();
+    const stage = stageSelect.value;
+    const comb = combinationSelect.value;
+    const year = document.getElementById('academicYear').value;
+    const term = document.getElementById('term').value;
+
+    const subjectDivs = subjectsContainer.querySelectorAll('.subject');
+    const subjects=[];
+    let totalSum=0;
+    subjectDivs.forEach(div=>{
+        const subName = div.querySelector('strong').textContent;
+        const testScore = parseFloat(div.querySelector('.testScore').value);
+        const examScore = parseFloat(div.querySelector('.examScore').value);
+        const total = testScore + examScore;
+        const avgPerSubject = total / 2;
+        totalSum += total;
+        subjects.push({name:subName,testScore,examScore,total,avgPerSubject,remark:remark(avgPerSubject)});
+    });
+    const overallAvg = totalSum/subjectDivs.length;
+    const grade = calculateGrade(overallAvg);
+
+    students.push({name, stage, combination:comb, academicYear:year, term:term, subjects, average:overallAvg, grade});
+    updateTable();
+    form.reset(); subjectsContainer.innerHTML=''; combinationSelect.innerHTML='<option value="">Hitamo Combination</option>';
+});
+
+// Update table
+function updateTable(){
+    students.sort((a,b)=>b.average - a.average);
+    tableBody.innerHTML='';
+    students.forEach((s,i)=>{
+        const totalScore = s.subjects.reduce((acc,x)=>acc+x.total,0);
+        const row = document.createElement('tr');
+        row.innerHTML=`
+            <td>${i+1}</td>
+            <td>${s.name}</td>
+            <td>${s.stage}</td>
+            <td>${s.combination}</td>
+            <td>${totalScore}</td>
+            <td>${s.average.toFixed(2)}</td>
+            <td>${s.grade}</td>
+            <td><button class="indBtn">Raporo</button></td>
+        `;
+        tableBody.appendChild(row);
+        row.querySelector('.indBtn').addEventListener('click', ()=>showIndividualReport(s,i+1));
+    });
+}
+
+// CSV download
+downloadBtn.addEventListener('click', ()=>{
+    if(students.length===0){alert("Nta manota yo kumanura!"); return;}
+    let csv='Position,Name,Level,Combination,AcademicYear,Term';
+    const allSubjects = [...new Set(students.flatMap(s=>s.subjects.map(sub=>sub.name)))];
+    allSubjects.forEach(sub=>csv+=','+sub+'_TOT,'+sub+'_AVG');
+    csv+=',OverallAVG,Grade\n';
+    students.forEach((s,i)=>{
+        let line=`${i+1},${s.name},${s.stage},${s.combination},${s.academicYear},${s.term}`;
+        allSubjects.forEach(sub=>{
+            const f = s.subjects.find(x=>x.name===sub);
+            if(f) line += ','+f.total+','+f.avgPerSubject.toFixed(2);
+            else line+=',0,0';
+        });
+        line+=','+s.average.toFixed(2)+','+s.grade+'\n';
+        csv+=line;
+    });
+    const blob = new Blob([csv],{type:'text/csv'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download='indangamanota_term.csv'; a.click();
+});
+
+// Individual report
+function showIndividualReport(student, position){
+    const win = window.open('','_blank','width=850,height=1100');
+    let tableRows='';
+    student.subjects.forEach(sub=>{
+        tableRows+=`<tr><td>${sub.name}</td><td>${sub.testScore}</td><td>${sub.examScore}</td><td>${sub.total}</td><td>${sub.avgPerSubject.toFixed(2)}</td><td>${sub.remark}</td></tr>`;
+    });
+    win.document.write(`
+    <html><head><title>Raporo y'umunyeshuri</title>
+    <style>
+    body{font-family:'Times New Roman', serif;margin:40px;color:#000;}
+    .card{border:2px solid #000;padding:25px;border-radius:10px;width:780px;margin:auto;}
+    .header{text-align:center;}
+    .header img{width:100px;}
+    .header h1{margin:5px;font-size:28px;}
+    .header h3{margin:0;font-size:18px;}
+    table{width:100%;border-collapse:collapse;margin-top:15px;}
+    th,td{border:1px solid #000;padding:8px;text-align:center;font-size:16px;}
+    th{background:#0B3D91;color:#fff;}
+    .footer{display:flex;justify-content:space-between;margin-top:30px;font-size:18px;}
+    .footer div{width:40%;border-top:1px solid #000;text-align:center;padding-top:6px;}
+    .printBtn{margin-top:20px;padding:10px 20px;background:#0B3D91;color:#fff;border:none;font-size:18px;cursor:pointer;border-radius:5px;}
+    </style>
+    </head>
+    <body>
+    <div class="card">
+    <div class="header">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/4/46/Seal_of_Rwanda.svg" alt="Logo">
+        <h1>ISHURI RY'IBANZE / SCHOOL</h1>
+        <h3>${student.term} | Academic Year: ${student.academicYear}</h3>
+    </div>
+    <div>
+        <strong>Izina ry'umunyeshuri:</strong> ${student.name}<br>
+        <strong>Level:</strong> ${student.stage}<br>
+        <strong>Combination:</strong> ${student.combination}<br>
+        <strong>Position:</strong> ${position}
+    </div>
+    <table>
+    <thead><tr><th>Isomo</th><th>Test</th><th>Exam</th><th>Total</th><th>Average</th><th>Remark</th></tr></thead>
+    <tbody>${tableRows}
+    <tr><td colspan="4">Overall Average</td><td>${student.average.toFixed(2)}</td><td>${student.grade}</td></tr>
+    </tbody></table>
+    <div class="footer"><div>Umuyobozi w'Ishuri</div><div>Teacher Comments</div></div>
+    <button class="printBtn" onclick="window.print()">Print / Save PDF</button>
+    </div>
+    </body></html>
+    `);
+}
+</script>
+</body>
+</html>
